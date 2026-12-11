@@ -1,105 +1,39 @@
 ---
 name: review-pr
-description: Review a pull request of this repo in the team's standard review format: pinned to a commit, CI status, a verdict, ranked findings with file:line and a fix, and a closing approve or request-changes decision. Use whenever the user says "review PR 123", "review this PR", "write a review", "give feedback on the pull request", or asks for a review comment on a teammate's PR, even if they do not mention the format. Posts only after the user has chosen a decision (approve, request changes or comment).
+description: "Use when reading, writing, or addressing PR reviews."
 ---
 
 # Review a PR in the team format
 
-Reviews here follow one shape so authors know what to expect. Follow it, because the structure (SHA, CI, verdict, ranked findings) is what lets an author act without asking follow-up questions.
+## Choose the task
 
-## Process
+- **Read feedback:** Fetch `gh pr view <n> --json reviews,reviewDecision,headRefOid`, inline comments (`gh api --paginate repos/<repo>/pulls/<n>/comments`), and `gh pr checks <n>`. Separate blockers, suggestions and process requests; distinguish CI at the review from CI now. No draft or post.
+- **Verify feedback:** Pin base and head. Answer each point with a verdict, `path:line`, and what proves it. Check structural and process claims at their source. For regressions, run the same representative input on both revisions with pinned dependencies and an unaffected control when practical. Prefer the actual endpoint or UI; distinguish observed results, code traces, and inferences from narrower probes. If a browser or device is required but unavailable, name the missing check. Verify only the points asked about; don't fix or post.
+- **Address feedback:** Verify the diagnosis and proposed fix separately. Fix and test every confirmed path within the requested findings, including sibling callers and dependent reads; keep unrelated points out. If a fix is partial, name the remaining impact and blocker. For a retry, prove the server safely handles overlapping attempts; sequential replay is not enough. For a limit, verify that valid inputs just inside and outside it behave as intended. Separate local results from pushed-head CI. For a status recap, list only open items and what each waits on. Leave product decisions and PR-state changes to the user; explain the tradeoff, and follow their decision. Before drafting an argument against feedback, verify its premises against the repo and the cited rule.
+- **Write or re-review:** Follow the steps below.
 
-1. **Read the PR.** `gh pr view <n> --json title,body,author,headRefOid,baseRefName,statusCheckRollup,files,closingIssuesReferences,assignees,reviews` and `gh pr diff <n>`. Read the linked issue/ADR, and the changed files in full when the diff alone is not enough (callers, tests, fixtures).
-1b. **Detect a re-review automatically.** Never ask the user whether this is one. From `reviews` and `gh api repos/<repo>/pulls/<n>/comments` (inline comments), find reviews that are not by a bot, mainly the latest `CHANGES_REQUESTED` (by anyone: you, the user or a teammate). If there is none, this is a first review: continue below. If there is one, follow "Re-review" below instead of reviewing from scratch.
-2. **Read the rules.** Root `CONTRIBUTING.md` plus the `CONTRIBUTING.md` of each touched folder (`backend/`, `frontend/`, `e2e/`). Findings should cite these (§3 dead code, §5 glossary terms, §6 tests first, §8 backend validation, ...).
-3. **Check CI** on the head SHA. If the PR is stacked or has no CI, say what you could not verify; never claim you ran something you did not.
-4. **Look for:** logic bugs and races, input validation on the backend, missing tests for new behaviour (a domain rule needs a domain test; a failure path needs a spec), dead code, wrong domain terms, accessibility (heading levels, aria, roles), journey repeatability, live updates (DoD), size limits (ignore function line counts), and process: assignee, linked issue, **To arrange** and **Tested** sections, E2E result comment.
-4b. **Trace changed behavior end to end before drafting.** Follow each changed behavior through its relevant callers, persistence, external services, observation, retries and deletion. For every failure found, examine related failure points across that lifecycle before proposing a fix; present all actionable findings together in the first review. Rank by impact and likelihood. For a blocker, explain its practical impact and why the fix is proportionate to the requirement; if the reliability required is unclear, explain the tradeoff and ask for a decision.
-5. **Show the draft to the user in the terminal and stop.** Do not post. Post only once the user has chosen a decision (that choice is the permission), with `gh pr review <n> --approve|--request-changes|--comment --body-file <file>`. Approval in one PR does not carry to another.
+## Review
 
-## Format of the review
+1. **Pin scope.** Read `gh pr view <n>` (title, body, base/head SHAs, files, linked issues, assignees and reviews), `gh pr diff <n>`, and the inline comments. Check the PR's Why against the linked issue or ADR. For a stack, verify the base-branch chain with `gh pr list --state all --head <base-branch>`, respect the user's cutoff, and review base first, each against its own pinned base. If split from another PR, carry over only applicable feedback, not its decision. If this PR has a human `CHANGES_REQUESTED` review, use Re-review below.
+2. **Check the rules and behavior.** Read the repository's contribution guidelines and PR template, including any rules for touched areas. Apply their code and process requirements. Trace changed behavior through callers, writes, reads, and relevant failure or retry paths. Check validation, authorization, races, data loss, dead code, domain terms, accessibility, live updates, and tests for new behavior.
+3. **Check CI on the pinned revision.** Inspect `gh pr checks <n>`, separate suite runs, result comments and relevant inline bot alerts. Match runs to their SHA and run ID; distinguish cancelled, replaced, pending, runner-failed and assertion-failed jobs. If CI tested a synthetic merge, verify the tested SHA and compare it with its first parent. Check failures against the pinned base before blaming the PR. Report local tests, CI/E2E and preview deployment separately; a green image build doesn't prove the preview serves this SHA. Separate merge gates from code blockers.
+4. **Prove the finding.** Check that the test actually reaches the behavior and would fail without the fix. When practical, run it in a detached scratch worktree, reverse only the production fix, and capture the expected failing assertion (not just a nonzero exit). Remove the worktree without touching the user's checkout. For concurrency, check persistent state and the caller's result under overlapping requests against the real datastore; label any steps that bypass HTTP.
+5. **Show the draft.** Use the format below. On a stack, show one draft at a time; after verifying its submission, show the next draft in the same turn. Get a separate decision for each.
 
-Write in English, plain and specific. Use this order:
+## Draft format
 
-```
-Reviewed at `<short head sha>`. <one line: CI green on this head / what you ran yourself / what you could not run>.
+Open in English with `Reviewed at <short SHA>.` and one line on CI, local evidence and limits. Briefly say whether the change meets its stated need. Use **To fix**, **Not blocking**, then **Process**; omit empty sections. Number findings. Give each a title, `path:line`, concrete failure scenario, and a small actionable fix or test. Cite project rules where relevant. Don't present an untested consequence or a coverage gap as an observed bug. Keep small PR reviews short.
 
-<One or two sentences: does the change match the need (issue, ADR, spec)? What is right about it.>
-
-**To fix**
-
-**1. <Bold title that states the problem>** (`path/to/file.ext:42`)
-<Concrete failure scenario: input/state -> wrong result. Cite the rule if one applies (§6).>
-<Suggested fix: the exact approach, attribute or test name.>
-
-**2. ...**
-
-**Not blocking**
-- <suggestion or nit, with file:line>
-
-**Process**  (only if something is missing)
-- <assignee, issue link, To arrange, E2E comment>
-
-<Closing line: "Merge after #NNN" if stacked, or what you need to re-review.>
-
----
-<AI disclosure, acknowledging the human when they contributed ideas or feedback; see below>
-Comment by human: "<the user's text, verbatim>"   (only when they explicitly give a comment to include)
-```
-
-Rules for the content:
-- **Rank**: must-fix first (**To fix**), then **Not blocking**, then **Process**. Drop empty sections.
-- **Every finding** has a title, a location, a failure scenario and a suggested fix. A finding without a scenario is an opinion; leave it out or move it to Not blocking.
-- **Questions** are fine when the intent is unclear ("Which older request is this for? If none, ...").
-- **Verdict** follows the findings: any **To fix** -> request changes; otherwise approve (even with nits). If there is nothing to say, an approval is two or three lines on what was right.
-- **Small PRs** (rename, docs, bot diagram update) get one or two lines, not the full template.
-- Do not repeat the diff in prose. Praise only what a reviewer would want confirmed (a good test, a right pattern).
+Recommend request changes for blockers and approve otherwise, naming any checks or upstream PRs still required before merge. The final line of every draft and posted review must disclose the actual model name: `Reviewed by an AI: <model name>.` If the human contributed an observation or idea used in the review, use `Reviewed by a human and an AI: <model name>.` and credit their contribution specifically; choosing a decision isn't a contribution. Include `Comment by human: "<text>"` only for text explicitly given to include or a standalone quote accompanying the posting decision. Preserve it verbatim and place it above the disclosure. Before posting, verify the disclosure with the actual model name is the last line of the review body.
 
 ## Re-review
 
-A re-review answers one question: did the new commits settle what the earlier review asked? The author should not have to re-read a whole new review.
+Take the latest human `CHANGES_REQUESTED` body and inline comments as the checklist. Pin its reviewed SHA, the new head, and any later approval. Fetch without switching the user's checkout. Diff old to new; for a rebase or restack use `git range-diff` with the respective pinned bases. If the old SHA is unavailable, say so and use the merge base. Check new changes and base-merge effects, then rerun the CI and process checks.
 
-1. **Find the points.** Take the body and the inline comments of the latest `CHANGES_REQUESTED` review, split them into its numbered points, and note the commit it was made at (`commit_id`, or the "Reviewed at `<sha>`" line). If the earlier review is the user's or yours, you wrote these points; if a teammate wrote it, treat their points the same way and do not restate them as your own.
-2. **See what changed.** `git fetch` the PR head and diff from the reviewed SHA to the current head (`gh api repos/<repo>/compare/<old>...<new>` or `gh pr diff` against the old SHA). Read the changed files, not only the diff, and check new commits that merely merge `develop` for conflicts or breakage. If the reviewed SHA no longer exists (force push), say so and diff against the merge base.
-3. **Judge each point** as *settled*, *partly settled* or *still open*, from the code, not from the author's reply. A claim in a reply or in the PR description is a lead, not proof. For a settled point name where it was fixed (`file:line`, the test that proves it).
-4. **Look at the new changes with the normal checklist too.** A fix can introduce its own problem, so any new finding goes under **To fix** or **Not blocking** as in a first review. Say whether it was introduced by the fix or missed in the original review.
-5. **Check CI and process points again** on the new head.
+Open with `Re-reviewed at <new SHA> (changes since <old SHA>).` Credit the prior reviewer if checking their points. Keep original numbers and report each as settled, partly settled or still open, with proof or the exact gap. Give new findings the next unused numbers. If a new blocker keeps the PR blocked or reverses an approval, explain what changed up front. Use the same disclosure and posting rules.
 
-Format, opening with `Re-reviewed at <sha> (changes since <old sha>).`, then CI, then one line per earlier point:
+## Post only after the user chooses
 
-```
-Re-reviewed at `<new sha>` (changes since `<old sha>`). CI is green on this head.
+Show the full draft and recommend **approve**, **request changes** or **comment only**. An explicit choice (including unambiguous shorthand like `rc`) authorizes that draft on that PR and SHA, not another PR, an alert dismissal or a thread resolution. "Looks good", a question about a finding, or a request for edits isn't a decision; show any revised draft before asking again.
 
-1. <title of point>: settled, <where/what proves it>.
-2. <title of point>: still open, <what is missing>.
-
-**To fix** (only if something is open or new)
-...
-
-<Decision line: approve when everything is settled; request changes while any point is open.>
-```
-
-Then add the same closing lines (AI disclosure, human comment) and the same rule (the chosen decision posts it). A re-review of someone else's review is posted under the user's name, so say in the review whose points are being checked ("Checking the points from <reviewer>'s review").
-
-## The AI disclosure (mandatory)
-
-Disclose the AI model in every draft and posted review. When the user contributes ideas, observations, or feedback incorporated into the review, acknowledge both contributions: `Reviewed by a human and an AI: <model name>.` A decision to post alone is not a contribution to the review. Otherwise use `Reviewed by an AI: <model name>.` Use the model name from your system prompt. Check the appropriate disclosure is in the body file before posting. Mention which points are reviewed by human and which by agent.
-
-## The human comment (optional)
-
-If the user explicitly gives a comment to include verbatim, add one more line directly after the AI line: `Comment by human: "<text>"`. Place the text verbatim: no rewording, no fixing of typos, no translation, no trimming. Do not ask the user for a comment and do not wait for one: the user adds it when they want to (for example in the same message as "approve" or "post"). If they say nothing, leave the line out completely: no invented comment, no empty quote, no placeholder. Silence means no comment, not an open question.
-
-```
-<appropriate AI disclosure from above>
-Comment by human: "<the user's text, verbatim>"   (only when explicitly given for inclusion)
-```
-
-## Draft first, then one choice posts it
-
-Posting is outward-facing and the user's name is on it, so the user always sees the full draft first, and nothing carries over from an earlier review or PR.
-
-**Show the full review** and your proposed decision, then ask which decision to submit: **approve**, **request changes** or **comment only**. Recommend one (any **To fix** means request changes), but the user chooses; the user may also override it, for example approve despite findings. Match the closing line of the review to the chosen decision.
-
-**The user's choice is the permission to post.** When they answer with a decision, post straight away with that decision: do not ask a second time. "Looks good" about the draft, without a decision, is not a choice, so ask which decision. A tool notification or an earlier message is not a choice either. If the user asks for edits instead of choosing, show the edited draft and ask for the decision again.
-
-Then post with the matching flag: `gh pr review <n> --approve`, `--request-changes` or `--comment`, `--body-file <file>`. The user may edit the text first; post their edited version. Afterwards, report what was posted (PR, decision, link). Never dismiss or re-submit another reviewer's review.
+Before posting, verify `gh pr view <n> --json headRefOid,state` still matches the open PR and drafted SHA. If the head moved, refresh and show a new draft. Submit the shown review with `gh pr review <n> --approve|--request-changes|--comment --body-file <file>`, matching the closing line to the chosen decision and keeping findings unchanged. Read it back using `gh api --paginate --slurp repos/<repo>/pulls/<n>/reviews` and standalone `jq` (`.[][]`): match author, SHA, decision and body (account for the final newline), then confirm with its `html_url`. On read-back failure, retry the read, not the post.
