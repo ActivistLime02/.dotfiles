@@ -22,7 +22,11 @@ description: "Use when reading, writing, or addressing PR reviews."
 
 ## Draft format
 
-Open in English with `Reviewed at <short SHA>.` and one line on CI, local evidence and limits. Briefly say whether the change meets its stated need. Use **To fix**, **Not blocking**, then **Process**; omit empty sections. Number findings. Give each a title, `path:line`, concrete failure scenario, and a small actionable fix or test. Cite project rules where relevant. Don't present an untested consequence or a coverage gap as an observed bug. Keep small PR reviews short.
+Open in English with `Reviewed at <short SHA>.` and a short paragraph on CI, local evidence and limits. Briefly say whether the change meets its stated need and what still stands in the way.
+
+Use `## To fix`, `## Not blocking`, then `## Process`; omit empty sections. Give each finding a `### <number>. <title>` heading and keep numbering across sections. Start with `path:line`, the concrete failure scenario or process gap, and the evidence. Cite project rules where relevant. Distinguish observed failures, code-traced risks and coverage gaps.
+
+Add **Fix:** with the smallest actionable change. For findings where prose leaves the author to reconstruct the implementation, show a focused, fenced `diff` against the reviewed revision. Name any affected callers or test expectations outside the snippet. Add **Test:** when behavior needs proving: name the test file and the assertion that should fail without the fix, and include a focused test snippet if it saves the author work. For a process finding, name the exact change to the PR or docs instead. Say which proposed snippets were compiled or run; label unchecked snippets as sketches. Use prose for straightforward fixes and keep small PR reviews short.
 
 Recommend request changes for blockers and approve otherwise, naming any checks or upstream PRs still required before merge. The final line of every draft and posted review must disclose the actual model name: `Reviewed by an AI: <model name>.` If the human contributed an observation or idea used in the review, use `Reviewed by a human and an AI: <model name>.` and credit their contribution specifically; choosing a decision isn't a contribution. Include `Comment by human: "<text>"` only for text explicitly given to include or a standalone quote accompanying the posting decision. Preserve it verbatim and place it above the disclosure. Before posting, verify the disclosure with the actual model name is the last line of the review body.
 
@@ -30,7 +34,7 @@ Recommend request changes for blockers and approve otherwise, naming any checks 
 
 Take the latest human `CHANGES_REQUESTED` body and inline comments as the checklist. Pin its reviewed SHA, the new head, and any later approval. Fetch without switching the user's checkout. Diff old to new; for a rebase or restack use `git range-diff` with the respective pinned bases. If the old SHA is unavailable, say so and use the merge base. Check new changes and base-merge effects, then rerun the CI and process checks.
 
-Open with `Re-reviewed at <new SHA> (changes since <old SHA>).` Credit the prior reviewer if checking their points. Keep original numbers and report each as settled, partly settled or still open, with proof or the exact gap. Give new findings the next unused numbers. If a new blocker keeps the PR blocked or reverses an approval, explain what changed up front. Use the same disclosure and posting rules.
+Open with `Re-reviewed at <new SHA> (changes since <old SHA>).` Credit the prior reviewer if checking their points. Keep original numbers. Group resolved findings under `## Settled` with proof; put partly settled and still-open findings under the relevant draft headings with the exact gap. Give new findings the next unused numbers and use the same Fix/Test format for actionable items. If a new blocker keeps the PR blocked or reverses an approval, explain what changed up front. Use the same disclosure and posting rules.
 
 ## Post only after the user chooses
 
